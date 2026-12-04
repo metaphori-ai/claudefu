@@ -5,6 +5,17 @@ All notable changes to ClaudeFu will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.78] - 2026-12-04
+
+### Fixed
+- **Sessions with a very long JSONL line load again** (`internal/types/jsonl_lines.go`, `internal/workspace/workspace.go`) — opening a session failed with `Failed to load conversation: bufio.Scanner: token too long` when any single line exceeded the scanner's 8MB cap. Claude Code 2.1.321 writes `api-request-shape` metadata events that carry the whole request; one observed line was 9.7MB. New `types.ForEachJSONLLine` reads lines with no length cap and replaces every capped scanner over session files: the conversation loader, the session preview/counter (which ignored the error and silently under-counted turns and messages), the watcher's initial load and live delta read (`internal/watcher/watcher.go` — an oversized line dropped every later message in that batch), the subagent reader (`internal/watcher/subagent.go`, was capped at 1MB), and the two tool-use lookups used by plan review (`internal/workspace/jsonl_patch.go`).
+- **Endless session-name fetch loop pinned the webview at ~136% CPU** (`frontend/src/context/WorkspaceContext.tsx`) — a Sidebar effect re-fetches session names while the selected session has no custom name, and depends on `sessionNames`. The reducer stored a new Map on every fetch, re-triggering the effect: fetch, set state, re-render the whole app, repeat. Each pass re-rendered the full transcript, so typing lagged more the longer the session. `SET_ALL_SESSION_NAMES` now returns the existing state when the names are unchanged. Measured in `wails dev`: webview ~136% → 1–3% CPU, Go backend ~17% → under 1%.
+
+### Changed
+- **Transcript rows no longer re-render on unrelated updates** (`frontend/src/components/chat/MessageRow.tsx`, `MessageList.tsx`, `ChatView.tsx`, new `frontend/src/hooks/useStableCallback.ts`) — `MessageRow` and `MessageList` are memoized; a row re-renders only when its own message, its own tool results/pending question, or its flags change. Handlers passed to the list keep a stable identity. `MessageRow`'s `onDeleteTurn` prop is replaced by `canDelete` + `onDeleteFromMessage`.
+- **Message cache capped at 8 sessions** (`frontend/src/context/MessagesContext.tsx`) — previously every session ever opened stayed in memory with its full transcript and kept growing from background events. The least recently loaded sessions are evicted and reload from disk when revisited.
+- **Fewer no-op renders** — `SET_UNREAD_TOTAL` returns the existing state when the value is unchanged (`SessionContext.tsx`); scroll debug info updates only while the Ctrl+D overlay is open (`useScrollManagement.ts`); the prompt textarea adjusts its height once per keystroke instead of twice (`InputArea.tsx`).
+
 ## [0.5.77] - 2026-11-13
 
 ### Fixed

@@ -17,7 +17,9 @@ export interface UseScrollManagementReturn {
   activateForceScroll: () => void;
 }
 
-export function useScrollManagement(messages: unknown[]): UseScrollManagementReturn {
+// debugEnabled gates scrollDebug updates: it is a fresh object per scroll
+// event, so setting it unconditionally re-rendered ChatView on every scroll.
+export function useScrollManagement(messages: unknown[], debugEnabled = false): UseScrollManagementReturn {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const forceScrollActiveRef = useRef<boolean>(false);
@@ -105,15 +107,17 @@ export function useScrollManagement(messages: unknown[]): UseScrollManagementRet
         setForceScrollActive(false);
       }
 
-      // Update scroll debug info
-      setScrollDebug(getScrollDebugInfo(container, 300));
+      // Update scroll debug info (only while the Ctrl+D overlay is showing)
+      if (debugEnabled) {
+        setScrollDebug(getScrollDebugInfo(container, 300));
+      }
     };
 
     container.addEventListener('scroll', handleScroll);
     // Check initial state
     handleScroll();
     return () => container.removeEventListener('scroll', handleScroll);
-  }, [messages]); // Re-attach when messages change
+  }, [messages, debugEnabled]); // Re-attach when messages change
 
   return {
     scrollContainerRef,

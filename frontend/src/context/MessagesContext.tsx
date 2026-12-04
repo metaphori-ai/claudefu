@@ -31,6 +31,33 @@ export interface MessagesState {
   processedUUIDs: Map<string, Map<string, Set<string>>>;
   // Pending user messages: agentId → (sessionId → Set<content>)
   pendingMessages: Map<string, Map<string, Set<string>>>;
+  // Load recency of cached sessions ("agentId|sessionId", oldest first).
+  // Bounds the cache: see MAX_CACHED_SESSIONS.
+  cacheOrder: string[];
+}
+
+// Sessions kept in memory for instant switching. Each holds full transcripts
+// (tool results, base64 images) and keeps growing from background events, so
+// an unbounded cache grows with every session ever opened. An evicted session
+// simply reloads from disk the next time it is viewed.
+const MAX_CACHED_SESSIONS = 8;
+
+function dropSessionEntry<T>(
+  map: Map<string, Map<string, T>>,
+  agentId: string,
+  sessionId: string
+): Map<string, Map<string, T>> {
+  const agentMap = map.get(agentId);
+  if (!agentMap || !agentMap.has(sessionId)) return map;
+  const newMap = new Map(map);
+  const newAgentMap = new Map(agentMap);
+  newAgentMap.delete(sessionId);
+  if (newAgentMap.size === 0) {
+    newMap.delete(agentId);
+  } else {
+    newMap.set(agentId, newAgentMap);
+  }
+  return newMap;
 }
 
 export type MessagesAction =
@@ -51,6 +78,7 @@ const initialState: MessagesState = {
   sessionMessages: new Map(),
   processedUUIDs: new Map(),
   pendingMessages: new Map(),
+  cacheOrder: [],
 };
 
 // Helper to get or create session messages
@@ -175,11 +203,23 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         if (msg.uuid) uuids.add(msg.uuid);
       }
 
-      return {
-        ...state,
-        sessionMessages: setSessionMessages(state, agentId, sessionId, sessionMsgs),
-        processedUUIDs: setProcessedUUIDs(state, agentId, sessionId, uuids),
-      };
+      let sessionMessages = setSessionMessages(state, agentId, sessionId, sessionMsgs);
+      let processedUUIDs = setProcessedUUIDs(state, agentId, sessionId, uuids);
+      let pendingMessages = state.pendingMessages;
+
+      // SET_MESSAGES only ever targets the session being viewed, so it is the
+      // most recent; evict the least recently loaded sessions beyond the cap.
+      const key = `${agentId}|${sessionId}`;
+      const cacheOrder = state.cacheOrder.filter(k => k !== key);
+      cacheOrder.push(key);
+      while (cacheOrder.length > MAX_CACHED_SESSIONS) {
+        const [evictAgentId, evictSessionId] = cacheOrder.shift()!.split('|');
+        sessionMessages = dropSessionEntry(sessionMessages, evictAgentId, evictSessionId);
+        processedUUIDs = dropSessionEntry(processedUUIDs, evictAgentId, evictSessionId);
+        pendingMessages = dropSessionEntry(pendingMessages, evictAgentId, evictSessionId);
+      }
+
+      return { sessionMessages, processedUUIDs, pendingMessages, cacheOrder };
     }
 
     case 'APPEND_MESSAGES': {
@@ -465,6 +505,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         sessionMessages: newSessionMessages,
         processedUUIDs: newProcessedUUIDs,
         pendingMessages: newPendingMessages,
+        cacheOrder: state.cacheOrder.filter(k => k !== `${agentId}|${sessionId}`),
       };
     }
 
@@ -484,6 +525,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         sessionMessages: newSessionMessages,
         processedUUIDs: newProcessedUUIDs,
         pendingMessages: newPendingMessages,
+        cacheOrder: state.cacheOrder.filter(k => !k.startsWith(`${agentId}|`)),
       };
     }
 

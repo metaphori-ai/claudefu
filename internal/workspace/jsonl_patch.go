@@ -1,13 +1,14 @@
 package workspace
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"claudefu/internal/types"
 
 	"github.com/google/uuid"
 )
@@ -444,12 +445,10 @@ func FindLatestToolUseID(folder, sessionID, toolName string) (toolID string, ass
 
 	// Read all lines (we need to scan backwards)
 	var lines []string
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 1024*1024), 10*1024*1024) // 10MB max line
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
-	}
-	if err := scanner.Err(); err != nil {
+	// No line-length cap — see types.ForEachJSONLLine.
+	if err := types.ForEachJSONLLine(f, func(line string) {
+		lines = append(lines, line)
+	}); err != nil {
 		return "", "", fmt.Errorf("failed to read session file: %w", err)
 	}
 
@@ -580,12 +579,10 @@ func scanSubagentForToolUse(jsonlPath, toolName string) (toolID, assistantUUID, 
 	defer f.Close()
 
 	var lines []string
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 0, 1024*1024), 10*1024*1024)
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
-	}
-	if err := scanner.Err(); err != nil {
+	// No line-length cap — see types.ForEachJSONLLine.
+	if err := types.ForEachJSONLLine(f, func(line string) {
+		lines = append(lines, line)
+	}); err != nil {
 		return "", "", "", err
 	}
 

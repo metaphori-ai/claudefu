@@ -466,8 +466,8 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
     }
 
     setInputValue(value);
-    // Use setTimeout to ensure the DOM has updated
-    setTimeout(adjustTextareaHeight, 0);
+    // Height is adjusted by the [inputValue] effect below — once per keystroke.
+    // (A second pass here forced an extra synchronous layout of the whole page.)
   };
 
   // Adjust height when inputValue changes (e.g., after send clears it)

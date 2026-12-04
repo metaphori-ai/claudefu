@@ -1,7 +1,6 @@
 package workspace
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -1074,9 +1073,9 @@ func encodeProjectPathRegex(path string) string {
 // invisible to the counter and to the preview logic. Long sessions appeared
 // as "1 messages" in the UI.
 //
-// bufio.Scanner uses one line of memory at a time. MaxTokenSize is 8MB to
-// handle pathological single-line content blocks (images, large file
-// attachments, big tool results — JSONL lines can legitimately get huge).
+// Lines are read one at a time with no length cap (types.ForEachJSONLLine) —
+// JSONL lines can legitimately get huge (images, file attachments, big tool
+// results, and multi-MB "api-request-shape" metadata events).
 //
 // Performance: ~10ms for a 2MB session. Called once per session file when
 // SessionsDialog opens and during watcher session discovery.
@@ -1087,15 +1086,11 @@ func getSessionPreview(filePath string) (preview string, count int, turnCount in
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
-	// Default Scanner buffer is 64KB — too small for some JSONL lines.
-	// Grow up to 8MB per line; this is read-on-demand, not pre-allocated.
-	scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
-
-	for scanner.Scan() {
-		line := scanner.Text()
+	// No line-length cap — see types.ForEachJSONLLine. A capped Scanner stopped
+	// silently at the first oversized line and under-reported every count.
+	_ = types.ForEachJSONLLine(file, func(line string) {
 		if line == "" {
-			continue
+			return
 		}
 		// jsonlLineCount counts every non-empty line — even if it fails to
 		// classify. That matches what `wc -l` would report and what the user
@@ -1104,7 +1099,7 @@ func getSessionPreview(filePath string) (preview string, count int, turnCount in
 
 		classified, err := types.ClassifyJSONLEvent(line)
 		if err != nil {
-			continue
+			return
 		}
 
 		// Legacy: user OR assistant event types.
@@ -1129,7 +1124,7 @@ func getSessionPreview(filePath string) (preview string, count int, turnCount in
 				}
 			}
 		}
-	}
+	})
 
 	return preview, count, turnCount, jsonlLineCount
 }
@@ -1206,10 +1201,6 @@ func (m *Manager) GetConversationByTurns(folder, sessionID string, turnLimit int
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
-	// 8MB MaxTokenSize matches getSessionPreview — handles large content blocks.
-	scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
-
 	// Build an in-memory turn index in a single streaming pass.
 	// Each entry remembers which turn (-1 = pre-first-user) the message belongs to.
 	type turned struct {
@@ -1221,19 +1212,20 @@ func (m *Manager) GetConversationByTurns(folder, sessionID string, turnLimit int
 	totalDisplay := 0  // non-carrier message count across the whole file
 	jsonlLines := 0    // every non-empty line, including metadata + classification failures
 
-	for scanner.Scan() {
-		line := scanner.Text()
+	// No line-length cap — see types.ForEachJSONLLine. One oversized metadata
+	// line must not fail the whole conversation load.
+	err = types.ForEachJSONLLine(file, func(line string) {
 		if line == "" {
-			continue
+			return
 		}
 		jsonlLines++
 		classified, err := types.ClassifyJSONLEvent(line)
 		if err != nil {
-			continue
+			return
 		}
 		msg := types.ConvertToMessage(classified)
 		if msg == nil {
-			continue
+			return
 		}
 		// A turn starts when a real user message arrives. Carriers don't bump.
 		if msg.Type == "user" {
@@ -1243,8 +1235,8 @@ func (m *Manager) GetConversationByTurns(folder, sessionID string, turnLimit int
 			totalDisplay++
 		}
 		all = append(all, turned{turnIdx: turnIdx, msg: *msg})
-	}
-	if err := scanner.Err(); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 

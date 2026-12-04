@@ -3,7 +3,6 @@
 package watcher
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
 	"slices"
@@ -293,22 +292,18 @@ func (sw *SubagentWatcher) readNewMessages(path string, startPos int64) []types.
 	}
 
 	var messages []types.Message
-	scanner := bufio.NewScanner(file)
-	scanBuf := make([]byte, 0, 64*1024)
-	scanner.Buffer(scanBuf, 1024*1024)
-
 	// Create a temporary FileWatcher to reuse parseLine
 	fw := &FileWatcher{}
 
-	for scanner.Scan() {
-		line := scanner.Text()
+	// No line-length cap — see types.ForEachJSONLLine (this was capped at 1MB).
+	_ = types.ForEachJSONLLine(file, func(line string) {
 		if line == "" {
-			continue
+			return
 		}
 		if msg := fw.parseLine(line); msg != nil {
 			messages = append(messages, *msg)
 		}
-	}
+	})
 
 	return messages
 }

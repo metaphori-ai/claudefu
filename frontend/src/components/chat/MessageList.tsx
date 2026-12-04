@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import type { Message, ContentBlock, PendingQuestion } from './types';
 import { MessageRow } from './MessageRow';
 
@@ -25,7 +25,9 @@ interface MessageListProps {
   // removed in-list Load Recent row.
 }
 
-export function MessageList({
+// Memoized so ChatView renders driven by unrelated context changes (unread
+// counts, inbox, other agents' messages) skip the transcript entirely.
+export const MessageList = React.memo(function MessageList({
   messages,
   globalToolResultMap,
   globalPendingQuestionMap,
@@ -44,14 +46,14 @@ export function MessageList({
   onDeleteFromMessage
 }: MessageListProps) {
   // Filter out tool_result_carrier messages and sort by timestamp
-  const displayableMessages = messages
+  const displayableMessages = useMemo(() => messages
     .filter(msg => msg.type !== 'tool_result_carrier')
     .sort((a, b) => {
       // Sort by timestamp (ascending - oldest first)
       const timeA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
       const timeB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
       return timeA - timeB;
-    });
+    }), [messages]);
 
   return (
     <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
@@ -93,10 +95,10 @@ export function MessageList({
         )}
 
         {displayableMessages.map((message, index) => {
-          const canDelete = onDeleteFromMessage
+          const canDelete = !!onDeleteFromMessage
             && message.type === 'user'
             && !message.isCompaction
-            && message.uuid;
+            && !!message.uuid;
 
           // Show token stats only on the last assistant message before a user message (end of turn)
           const isLastAssistantInTurn = message.type === 'assistant'
@@ -113,7 +115,8 @@ export function MessageList({
                 onQuestionAnswer={onQuestionAnswer}
                 onQuestionSkip={onQuestionSkip}
                 onAddPermission={onAddPermission}
-                onDeleteTurn={canDelete ? () => onDeleteFromMessage(message.uuid) : undefined}
+                canDelete={canDelete}
+                onDeleteFromMessage={onDeleteFromMessage}
                 showTokenStats={isLastAssistantInTurn}
               />
             </div>
@@ -207,4 +210,4 @@ export function MessageList({
       )}
     </div>
   );
-}
+});

@@ -165,8 +165,21 @@ function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): Works
 
     case 'SET_ALL_SESSION_NAMES': {
       const { agentId, names } = action.payload;
+      // Keep state identity when the names are unchanged. Sidebar has an
+      // effect keyed on sessionNames that re-fetches while the selected
+      // session is unnamed; a fresh Map per fetch made that an endless
+      // fetch → set → re-render loop across the whole app.
+      const existing = state.sessionNames.get(agentId);
+      const entries = Object.entries(names);
+      if (
+        existing &&
+        existing.size === entries.length &&
+        entries.every(([sessionId, name]) => existing.get(sessionId) === name)
+      ) {
+        return state;
+      }
       const newSessionNames = new Map(state.sessionNames);
-      newSessionNames.set(agentId, new Map(Object.entries(names)));
+      newSessionNames.set(agentId, new Map(entries));
       return { ...state, sessionNames: newSessionNames };
     }
 

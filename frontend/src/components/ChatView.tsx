@@ -28,6 +28,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { useScrollManagement } from '../hooks/useScrollManagement';
 import { useMessages } from '../hooks/useMessages';
 import { useSession } from '../hooks/useSession';
+import { useStableCallback } from '../hooks/useStableCallback';
 import { QueuedMessage } from '../context/SessionContext';
 
 // Utilities
@@ -363,7 +364,7 @@ export function ChatView({ agentId, agentName, folder, sessionId, onSessionCreat
   const watcherPausedRef = useRef<boolean>(false);
 
   // Use scroll management hook
-  const scroll = useScrollManagement(messages);
+  const scroll = useScrollManagement(messages, showDebugStats);
 
   // Toggle debug stats with Ctrl+D
   useEffect(() => {
@@ -900,6 +901,14 @@ export function ChatView({ agentId, agentName, folder, sessionId, onSessionCreat
   //
   // Future: Backend should emit "response_complete" event for reliable auto-submit
 
+  // Stable identities for everything handed to the memoized MessageList —
+  // these handlers close over per-render state, so without this every
+  // ChatView render would invalidate the whole transcript.
+  const stableViewToolDetails = useStableCallback(handleViewToolDetails);
+  const stableQuestionAnswer = useStableCallback(handleQuestionAnswer);
+  const stableQuestionSkip = useStableCallback(handleQuestionSkip);
+  const stableAddPermission = useStableCallback(handleAddPermission);
+
   // Loading state
   if (isLoading) {
     return (
@@ -964,11 +973,11 @@ export function ChatView({ agentId, agentName, folder, sessionId, onSessionCreat
         onScrollToBottom={scroll.scrollToBottom}
         onScrollToTop={scroll.scrollToTop}
         onCompactionClick={setCompactionContent}
-        onViewToolDetails={handleViewToolDetails}
-        onQuestionAnswer={handleQuestionAnswer}
-        onQuestionSkip={handleQuestionSkip}
-        onAddPermission={handleAddPermission}
-        onDeleteFromMessage={(uuid) => setDeleteMessageUUID(uuid)}
+        onViewToolDetails={stableViewToolDetails}
+        onQuestionAnswer={stableQuestionAnswer}
+        onQuestionSkip={stableQuestionSkip}
+        onAddPermission={stableAddPermission}
+        onDeleteFromMessage={setDeleteMessageUUID}
       />
 
       {/* Input Area */}

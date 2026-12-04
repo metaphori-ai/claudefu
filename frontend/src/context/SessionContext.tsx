@@ -138,6 +138,11 @@ function sessionReducer(state: SessionState, action: SessionAction): SessionStat
       };
 
     case 'SET_UNREAD_TOTAL': {
+      // unread:changed fires on every watcher tick for every working agent.
+      // Returning the same state when nothing changed skips an app-wide render.
+      if (state.unreadTotals.get(action.payload.agentId) === action.payload.total) {
+        return state;
+      }
       const newUnreadTotals = new Map(state.unreadTotals);
       newUnreadTotals.set(action.payload.agentId, action.payload.total);
       return { ...state, unreadTotals: newUnreadTotals };

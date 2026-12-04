@@ -3,7 +3,6 @@
 package watcher
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -879,17 +878,14 @@ func (fw *FileWatcher) readNewMessagesLimited(path string, startPos, endPos int6
 	limitReader := io.LimitReader(file, endPos-startPos)
 
 	var messages []types.Message
-	scanner := bufio.NewScanner(limitReader)
-	// Increase buffer for large lines (images can be 1.5MB+ when base64 encoded)
-	scanBuf := make([]byte, 0, 64*1024)
-	scanner.Buffer(scanBuf, 10*1024*1024) // 10MB max line size
-
+	// No line-length cap — see types.ForEachJSONLLine. With a capped Scanner an
+	// oversized line aborted the read, and the caller still advanced the file
+	// position past it, silently dropping every message after that line.
 	lineNum := 0
-	for scanner.Scan() {
-		line := scanner.Text()
+	err = types.ForEachJSONLLine(limitReader, func(line string) {
 		lineNum++
 		if line == "" {
-			continue
+			return
 		}
 
 		msg := fw.parseLine(line)
@@ -897,9 +893,9 @@ func (fw *FileWatcher) readNewMessagesLimited(path string, startPos, endPos int6
 			messages = append(messages, *msg)
 			fmt.Printf("[DEBUG] readNewMessagesLimited: line %d, len=%d, type=%s, uuid=%s\n", lineNum, len(line), msg.Type, msg.UUID[:8])
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		fmt.Printf("[DEBUG] readNewMessagesLimited: scanner error: %v\n", err)
+	})
+	if err != nil {
+		fmt.Printf("[DEBUG] readNewMessagesLimited: read error: %v\n", err)
 	}
 
 	return messages
@@ -917,23 +913,21 @@ func (fw *FileWatcher) loadInitialMessages(filePath string) ([]types.Message, in
 
 	// Read all messages to find compaction point
 	var allMessages []types.Message
-	scanner := bufio.NewScanner(file)
-	buf := make([]byte, 0, 64*1024)
-	scanner.Buffer(buf, 10*1024*1024) // 10MB max line size for large image messages
-
 	lineCount := 0
 	parseFailures := 0
-	for scanner.Scan() {
-		line := scanner.Text()
+	// No line-length cap — see types.ForEachJSONLLine.
+	if err := types.ForEachJSONLLine(file, func(line string) {
 		lineCount++
 		if line == "" {
-			continue
+			return
 		}
 		if msg := fw.parseLine(line); msg != nil {
 			allMessages = append(allMessages, *msg)
 		} else {
 			parseFailures++
 		}
+	}); err != nil {
+		fmt.Printf("[DEBUG] loadInitialMessages: read error in %s: %v\n", filePath, err)
 	}
 
 	// Load ALL messages for proper deduplication when Claude Code resumes

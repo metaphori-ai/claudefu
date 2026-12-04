@@ -18,8 +18,42 @@ interface MessageRowProps {
   onQuestionAnswer?: (toolUseId: string, questions: any[], answers: Record<string, string>) => void;
   onQuestionSkip?: (toolUseId: string) => void;
   onAddPermission?: (toolName: string, command?: string) => void;
-  onDeleteTurn?: () => void;
+  canDelete?: boolean;
+  onDeleteFromMessage?: (messageUUID: string) => void;
   showTokenStats?: boolean;
+}
+
+// The global maps are rebuilt on every message append, so their identity
+// changes constantly. A row only depends on the entries for its OWN tool_use
+// blocks — compare those instead of the map references.
+function ownToolStateEqual(prev: MessageRowProps, next: MessageRowProps): boolean {
+  if (
+    prev.globalToolResultMap === next.globalToolResultMap &&
+    prev.globalPendingQuestionMap === next.globalPendingQuestionMap
+  ) {
+    return true;
+  }
+  for (const block of next.message.contentBlocks || []) {
+    if (block.type !== 'tool_use' || !block.id) continue;
+    if (prev.globalToolResultMap.get(block.id) !== next.globalToolResultMap.get(block.id)) return false;
+    if (prev.globalPendingQuestionMap.get(block.id) !== next.globalPendingQuestionMap.get(block.id)) return false;
+  }
+  return true;
+}
+
+function messageRowPropsEqual(prev: MessageRowProps, next: MessageRowProps): boolean {
+  return (
+    prev.message === next.message &&
+    prev.showTokenStats === next.showTokenStats &&
+    prev.canDelete === next.canDelete &&
+    prev.onCompactionClick === next.onCompactionClick &&
+    prev.onViewToolDetails === next.onViewToolDetails &&
+    prev.onQuestionAnswer === next.onQuestionAnswer &&
+    prev.onQuestionSkip === next.onQuestionSkip &&
+    prev.onAddPermission === next.onAddPermission &&
+    prev.onDeleteFromMessage === next.onDeleteFromMessage &&
+    ownToolStateEqual(prev, next)
+  );
 }
 
 // Styled file reference component
@@ -170,7 +204,9 @@ function parseTextWithEmbeds(text: string): React.ReactNode[] {
   return parts.length > 0 ? parts : [<span key="text">{text}</span>];
 }
 
-export function MessageRow({
+// Memoized: ReactMarkdown re-parses its source on every render, so an
+// un-memoized row makes every ChatView render cost O(whole transcript).
+export const MessageRow = React.memo(function MessageRow({
   message,
   globalToolResultMap,
   globalPendingQuestionMap,
@@ -179,7 +215,8 @@ export function MessageRow({
   onQuestionAnswer,
   onQuestionSkip,
   onAddPermission,
-  onDeleteTurn,
+  canDelete,
+  onDeleteFromMessage,
   showTokenStats
 }: MessageRowProps) {
   // Expand/collapse state for long user messages
@@ -382,11 +419,11 @@ export function MessageRow({
               {/* Copy + Delete buttons for user message (show on hover) */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '4px', marginTop: '4px', opacity: isHovered ? 1 : 0, transition: 'opacity 0.15s ease' }}>
                 <CopyButton text={message.content} id={message.uuid} alwaysVisible />
-                {onDeleteTurn && (
+                {canDelete && onDeleteFromMessage && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      onDeleteTurn();
+                      onDeleteFromMessage(message.uuid);
                     }}
                     title="Delete this turn and all responses below"
                     style={{
@@ -456,4 +493,4 @@ export function MessageRow({
       )}
     </div>
   );
-}
+}, messageRowPropsEqual);
