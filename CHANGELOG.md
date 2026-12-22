@@ -5,6 +5,15 @@ All notable changes to ClaudeFu will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.79] - 2026-12-22
+
+### Added
+- **Claude Opus 5.6 and Claude Sonnet 5.6 in the model picker** (`frontend/src/components/chat/modelCatalog.ts`) — added `claude-opus-5-6` ($4/$20) and `claude-sonnet-5-6` ($2/$10), both released 2026-12-21, at the top of their blocks. Each is a single `contextOneMillion: true` entry with no `[1m]` row: 1M context natively, 128K output, always-on adaptive thinking, full five-level effort incl. `xhigh`, effort default `medium` (Sonnet 5.5's API default was `high`, so an auto-effort session on `sonnet` now runs shallower). Both require Claude Code 2.1.354+. Added first in `ENV_OPUS_MODEL_OPTIONS` / `ENV_SONNET_MODEL_OPTIONS`. Opus 5.5 and Sonnet 5.5 relabeled as previous generation. No backend change — model strings pass to `--model` verbatim.
+
+### Changed
+- **Aliases track Claude Code 2.1.354** — `opus`, `best`, `opus[1m]` and Empty/Default now describe Opus 5.6; `sonnet` and `sonnet[1m]` describe Sonnet 5.6. `haiku` (Haiku 5.5) and `fable` (Fable 5.2) are unchanged.
+- **`opusplan` is 1M with full effort** — the alias now resolves to Opus 5.6 for plan mode and Sonnet 5.6 for execution, both 1M-native with five effort levels, so `opusplan` and `opusplan[1m]` moved from `EFFORT_46` to `EFFORT_FULL` and `opusplan` gained `contextOneMillion: true`. The `ctx` chip previously sized `opusplan` at 200K and the EffortSelector hid `xhigh`.
+
 ## [0.5.78] - 2026-12-04
 
 ### Fixed
