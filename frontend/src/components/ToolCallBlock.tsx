@@ -34,6 +34,7 @@ interface ContentBlock {
   tool_use_id?: string;
   content?: any;
   is_error?: boolean;
+  images?: { type: string; media_type?: string; data: string }[];
 }
 
 interface PendingQuestion {
@@ -571,7 +572,10 @@ export function ToolCallBlock({ block, result, onViewDetails, pendingQuestion, o
   const config = getToolConfig(block.name || '', block.input);
   const summary = getToolSummary(block.name || '', block.input);
   const resultStr = result ? contentToString(result.content) : undefined;
-  const resultSummary = result ? getResultSummary(block.name || '', resultStr, result.is_error || false) : null;
+  const hasImage = !!result && !result.is_error && (result.images?.length ?? 0) > 0;
+  const resultSummary = result
+    ? (hasImage ? 'Image' : getResultSummary(block.name || '', resultStr, result.is_error || false))
+    : null;
   const permissionDenied = isPermissionFailure(result);
   const bashCommand = block.name === 'Bash' ? extractBashCommand(block.input) : undefined;
 

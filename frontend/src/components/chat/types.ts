@@ -41,6 +41,7 @@ export interface ContentBlock {
   tool_use_id?: string; // References tool_use block ID
   content?: any;      // Result content (string or structured)
   is_error?: boolean;
+  images?: ImageSource[]; // Images carried inside a tool result (e.g. Read on a .png)
   // Image block
   source?: ImageSource;
   // Thinking block

@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { GetSubagentConversation } from '../../wailsjs/go/main/App';
 import { types } from '../../wailsjs/go/models';
 import { SlideInPane } from './SlideInPane';
+import { getImageUrl } from '../utils/messageUtils';
 
 interface ContentBlock {
   type: string;
@@ -16,6 +17,7 @@ interface ContentBlock {
   tool_use_id?: string;
   content?: any;
   is_error?: boolean;
+  images?: { type: string; media_type?: string; data: string }[];
 }
 
 interface ToolDetailPaneProps {
@@ -241,6 +243,12 @@ export function ToolDetailPane({ toolCall, toolResult, toolTimestamp, isOpen, on
 
   const config = getToolConfig(toolCall.name || '');
 
+  // Images returned inside the tool result (e.g. Read on a .png).
+  const resultImageUrls = (toolResult?.images || [])
+    .map(img => getImageUrl(img))
+    .filter((url): url is string => !!url);
+  const resultText = toolResult ? contentToString(toolResult.content) : '';
+
   // For Task tool, derive a better title with subagent_type
   const paneTitle = isAgentTool(toolCall.name) && toolCall.input?.subagent_type
     ? `${toolCall.input.subagent_type.charAt(0).toUpperCase() + toolCall.input.subagent_type.slice(1)} Agent`
@@ -357,26 +365,49 @@ export function ToolDetailPane({ toolCall, toolResult, toolTimestamp, isOpen, on
             fontSize: '0.8rem',
             color: toolResult.is_error ? '#f87171' : '#ccc',
             overflow: 'auto',
-            maxHeight: '500px',
+            // Image results size themselves (see the img below), so the text
+            // cap is lifted for them.
+            maxHeight: resultImageUrls.length > 0 ? undefined : '500px',
             textAlign: 'left'
           }}>
-            {toolCall.name === 'Read' || toolCall.name === 'Bash' || toolCall.name === 'Grep' || toolCall.name === 'Glob' ? (
-              <pre style={{
-                margin: 0,
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-                textAlign: 'left'
-              }}>
-                {contentToString(toolResult.content) || '(empty)'}
-              </pre>
-            ) : (
-              <div className="markdown-content" style={{ textAlign: 'left' }}>
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {contentToString(toolResult.content) || '(empty)'}
-                </ReactMarkdown>
-              </div>
+            {(resultText || resultImageUrls.length === 0) && (
+              toolCall.name === 'Read' || toolCall.name === 'Bash' || toolCall.name === 'Grep' || toolCall.name === 'Glob' ? (
+                <pre style={{
+                  margin: 0,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
+                  textAlign: 'left'
+                }}>
+                  {resultText || '(empty)'}
+                </pre>
+              ) : (
+                <div className="markdown-content" style={{ textAlign: 'left' }}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {resultText || '(empty)'}
+                  </ReactMarkdown>
+                </div>
+              )
             )}
+            {resultImageUrls.map((url, idx) => (
+              <img
+                key={idx}
+                src={url}
+                alt={`Tool result image ${idx + 1}`}
+                style={{
+                  // Fit whichever dimension is larger: never wider than the
+                  // pane, never taller than most of the window.
+                  display: 'block',
+                  maxWidth: '100%',
+                  maxHeight: '70vh',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  borderRadius: '4px',
+                  marginTop: resultText || idx > 0 ? '0.75rem' : 0
+                }}
+              />
+            ))}
           </div>
         </div>
       )}

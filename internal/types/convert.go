@@ -291,6 +291,7 @@ func extractContentBlock(blockMap map[string]any) *ContentBlock {
 			ToolUseID: toolUseID,
 			Content:   resultContent,
 			IsError:   isError,
+			Images:    extractToolResultImages(blockMap["content"]),
 		}
 
 	case "image":
@@ -334,6 +335,26 @@ func extractToolResultContent(rawContent any) string {
 		return result
 	}
 	return ""
+}
+
+// extractToolResultImages collects the image blocks of an array-form tool
+// result. Returns nil for string results and results without images.
+func extractToolResultImages(rawContent any) []ImageSource {
+	items, ok := rawContent.([]any)
+	if !ok {
+		return nil
+	}
+	var images []ImageSource
+	for _, item := range items {
+		itemMap, ok := item.(map[string]any)
+		if !ok || itemMap["type"] != "image" {
+			continue
+		}
+		if source := extractImageSource(itemMap["source"]); source != nil {
+			images = append(images, *source)
+		}
+	}
+	return images
 }
 
 // extractImageSource extracts an ImageSource from a raw source map.

@@ -50,6 +50,9 @@ type ContentBlock struct {
 	ToolUseID string `json:"tool_use_id,omitempty"` // References the tool_use block ID
 	Content   any    `json:"content,omitempty"`     // Result content (string or structured)
 	IsError   bool   `json:"is_error"`    // True if tool execution failed (must not use omitempty!)
+	// Images carried inside a tool result (e.g. Read on a .png returns an
+	// image block instead of text). Content stays text-only.
+	Images []ImageSource `json:"images,omitempty"`
 
 	// Image block fields (type: "image")
 	Source *ImageSource `json:"source,omitempty"` // Image source data

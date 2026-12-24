@@ -5,6 +5,17 @@ All notable changes to ClaudeFu will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.80] - 2026-12-24
+
+### Fixed
+- **Image results from Read show in the tool detail pane** (`internal/types/types.go`, `internal/types/convert.go`, `frontend/src/components/ToolDetailPane.tsx`) — reading an image file stores the tool result as an `image` block rather than text. `extractToolResultContent` kept only text items, so the image was dropped in Go and the Result section showed `(empty)`. Tool-result content blocks now carry an `images` list (`[]ImageSource`) next to the text `content`, which stays text-only so the permission-failure check, subagent-ID match and line counts are unaffected. The pane renders each image scaled to fit, never wider than the pane and never taller than 70% of the window; text still shows when present and `(empty)` only when there is neither. Image data now reaches the webview where it was previously discarded, so sessions with many screenshot reads hold more memory.
+
+### Changed
+- **Tool chip says `Image` for image results** (`frontend/src/components/ToolCallBlock.tsx`) — was `Done`.
+
+### Added
+- **Tests** (`internal/types/tool_result_images_test.go`) — image-only, text-plus-image, and plain string tool results.
+
 ## [0.5.79] - 2026-12-22
 
 ### Added
