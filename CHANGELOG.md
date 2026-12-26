@@ -5,6 +5,12 @@ All notable changes to ClaudeFu will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.81] - 2026-12-26
+
+### Added
+- **Attribution tab in the Permissions dialog** (`app_claude_attribution.go`, `frontend/src/components/permissions/AttributionTabContent.tsx`, `frontend/src/components/PermissionsDialog.tsx`) — a fourth tab, after Experimental, that edits Claude Code's `attribution` setting in the agent's `.claude/settings.local.json`, overriding project and global settings for that agent. Commit and Pull request each offer Inherit / Custom / Hidden; Session link offers Inherit / Include / Omit. The three states are kept distinct end to end (Go pointer fields, `undefined` vs `''` in the tab): Inherit writes nothing, Hidden writes `""`, and with all three on Inherit the `attribution` key is removed. Inherit shows the value that applies instead — project `.claude/settings.json`, then `~/.claude/settings.json`, then Claude Code's default — and Custom starts from that text. New bound methods `GetClaudeAttribution(folder)` (local, project and global scopes) and `SaveClaudeAttribution(folder, attr)`; saves preserve every other key and write `Name <email>` with literal angle brackets. `"attribution": false` (Claude Code 2.1.281+) is read as all three off. Save on the Attribution tab writes only attribution; on other tabs it saves permissions, then any pending attribution edit.
+- **Tests** (`app_claude_attribution_test.go`) — round trip preserving unrelated keys, empty string kept distinct from unset, key removal when nothing is overridden, the `false` form, and a missing file.
+
 ## [0.5.80] - 2026-12-24
 
 ### Fixed

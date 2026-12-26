@@ -11,15 +11,29 @@ import {
   GetGlobalDirectories,
   MergeToolsFromGlobal,
   EnableExperimentalFeature,
+  GetClaudeAttribution,
+  SaveClaudeAttribution,
 } from '../../wailsjs/go/main/App';
 import { useSaveShortcut } from '../hooks';
 import {
   ToolsTabContent,
   DirectoriesTabContent,
   ExperimentalTabContent,
+  AttributionTabContent,
+  AttributionValue,
   ClaudeFuPermissions,
   PermissionSet,
 } from './permissions';
+
+// Go sends unset attribution fields as null; the tab models them as undefined
+// (absent = inherit, '' = hidden — the two must stay distinct).
+function toAttributionValue(raw: { commit?: string | null; pr?: string | null; sessionUrl?: boolean | null } | undefined): AttributionValue {
+  const value: AttributionValue = {};
+  if (typeof raw?.commit === 'string') value.commit = raw.commit;
+  if (typeof raw?.pr === 'string') value.pr = raw.pr;
+  if (typeof raw?.sessionUrl === 'boolean') value.sessionUrl = raw.sessionUrl;
+  return value;
+}
 
 interface PermissionsDialogProps {
   isOpen: boolean;
@@ -27,7 +41,7 @@ interface PermissionsDialogProps {
   folder: string;
 }
 
-type TabId = 'tools' | 'directories' | 'experimental';
+type TabId = 'tools' | 'directories' | 'experimental' | 'attribution';
 
 export function PermissionsDialog({
   isOpen,
@@ -41,6 +55,12 @@ export function PermissionsDialog({
   const [permissions, setPermissions] = useState<ClaudeFuPermissions | null>(null);
   const [orderedSets, setOrderedSets] = useState<PermissionSet[]>([]);
   const [globalDirectories, setGlobalDirectories] = useState<string[]>([]);
+
+  // Attribution override (settings.local.json) + the scopes it overrides
+  const [attribution, setAttribution] = useState<AttributionValue>({});
+  const [projectAttribution, setProjectAttribution] = useState<AttributionValue>({});
+  const [globalAttribution, setGlobalAttribution] = useState<AttributionValue>({});
+  const [attributionDirty, setAttributionDirty] = useState(false);
 
   // Loading and saving state
   const [loading, setLoading] = useState(false);
@@ -120,6 +140,13 @@ export function PermissionsDialog({
       const builtinPerm = plainPerms.toolPermissions?.['claude-builtin'];
       const hasBlanket = builtinPerm?.yolo?.includes('Bash') || false;
       setHasBlanketBash(hasBlanket);
+
+      // Attribution lives in Claude's settings files, not ClaudeFu permissions
+      const attrInfo = await GetClaudeAttribution(folder);
+      setAttribution(toAttributionValue(attrInfo?.local));
+      setProjectAttribution(toAttributionValue(attrInfo?.project));
+      setGlobalAttribution(toAttributionValue(attrInfo?.global));
+      setAttributionDirty(false);
     } catch (err) {
       setError(`Failed to load permissions: ${err}`);
     } finally {
@@ -133,14 +160,25 @@ export function PermissionsDialog({
     setSaving(true);
     setError(null);
     try {
-      await SaveAgentPermissions(folder, permissions as any);
+      // Saving from the Attribution tab writes only the attribution override:
+      // SaveAgentPermissions would otherwise create an agent permissions file
+      // from the global template as a side effect. From any other tab, save
+      // permissions as before, then any pending attribution edit — after,
+      // because the permissions save rewrites settings.local.json too.
+      if (activeTab !== 'attribution') {
+        await SaveAgentPermissions(folder, permissions as any);
+      }
+      if (attributionDirty) {
+        await SaveClaudeAttribution(folder, attribution as any);
+        setAttributionDirty(false);
+      }
       setSaved(true);
     } catch (err) {
       setError(`Failed to save: ${err}`);
     } finally {
       setSaving(false);
     }
-  }, [folder, permissions]);
+  }, [folder, permissions, activeTab, attribution, attributionDirty]);
 
   // CMD-S to save
   useSaveShortcut(isOpen, handleSave);
@@ -270,7 +308,7 @@ export function PermissionsDialog({
           background: '#0d0d0d',
           flexShrink: 0,
         }}>
-          {(['tools', 'directories', 'experimental'] as TabId[]).map(tab => (
+          {(['tools', 'directories', 'experimental', 'attribution'] as TabId[]).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -329,6 +367,17 @@ export function PermissionsDialog({
                   folder={folder}
                   experimentalFeatures={permissions.experimentalFeatures || {}}
                   onToggleFeature={handleToggleExperimentalFeature}
+                />
+              )}
+              {activeTab === 'attribution' && (
+                <AttributionTabContent
+                  local={attribution}
+                  project={projectAttribution}
+                  global={globalAttribution}
+                  onChange={(next) => {
+                    setAttribution(next);
+                    setAttributionDirty(true);
+                  }}
                 />
               )}
             </>
