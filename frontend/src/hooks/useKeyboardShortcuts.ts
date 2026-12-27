@@ -9,13 +9,14 @@ interface KeyboardShortcutConfig {
   onNewWorkspace: () => void;
   onSelectAgent: (agentId: string) => void;
   onToggleTerminal: () => void;
+  onOpenAgentFinder: () => void;
   agents: workspace.Agent[];
   settings: any;
   onSettingsChange: (s: any) => void;
 }
 
 export function useKeyboardShortcuts(config: KeyboardShortcutConfig) {
-  const { onHardReload, onNewWorkspace, onSelectAgent, onToggleTerminal,
+  const { onHardReload, onNewWorkspace, onSelectAgent, onToggleTerminal, onOpenAgentFinder,
           agents, settings, onSettingsChange } = config;
 
   useEffect(() => {
@@ -26,6 +27,13 @@ export function useKeyboardShortcuts(config: KeyboardShortcutConfig) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') {
         e.preventDefault();
         onNewWorkspace();
+        return;
+      }
+
+      // CMD-F: agent finder (reaches agents past the CMD-1..9 range)
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        onOpenAgentFinder();
         return;
       }
 
@@ -78,5 +86,5 @@ export function useKeyboardShortcuts(config: KeyboardShortcutConfig) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [agents, settings, onNewWorkspace, onHardReload, onSelectAgent, onToggleTerminal, onSettingsChange]);
+  }, [agents, settings, onNewWorkspace, onHardReload, onSelectAgent, onToggleTerminal, onOpenAgentFinder, onSettingsChange]);
 }

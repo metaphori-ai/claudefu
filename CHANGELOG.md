@@ -5,6 +5,11 @@ All notable changes to ClaudeFu will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.82] - 2026-12-27
+
+### Added
+- **Agent finder (CMD-F)** (`frontend/src/components/AgentFinderDialog.tsx`, `frontend/src/utils/fuzzyMatch.ts`, `frontend/src/hooks/useKeyboardShortcuts.ts`, `frontend/src/App.tsx`) — a dialog for jumping to any agent in workspaces with more agents than CMD-1..9 can reach. Typing filters by letters matched in order, case-insensitive: `ja` finds `yojana`, `ta-` lists every `ta-*` agent, `bff` finds `ss-bff` and `ta-bff`. Results rank prefix matches first, then contiguous substrings (earlier position first), then scattered-letter matches (tighter span first); ties keep sidebar order. Matched letters are highlighted. The first nine results are numbered and a bare digit 1–9 closes the dialog and selects that agent; Enter selects the highlighted row, ↑/↓ move, Esc closes. With nothing typed the list is every agent in sidebar order, so 1–9 agree with CMD-1..9. Because bare digits select, a digit cannot be typed into the search.
+
 ## [0.5.81] - 2026-12-26
 
 ### Added

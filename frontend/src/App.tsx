@@ -19,6 +19,7 @@ import { AuthView } from './components/AuthView';
 import { NotificationToast } from './components/NotificationToast';
 import { NotificationsDialog } from './components/NotificationsDialog';
 import { WorkspaceMetaDialog } from './components/WorkspaceMetaDialog';
+import { AgentFinderDialog } from './components/AgentFinderDialog';
 import { BroadcastDialog } from './components/BroadcastDialog';
 import { WorkspaceProvider, SessionProvider, MessagesProvider } from './context';
 import { useWorkspace, useSession, useSelectedAgent, useSessionName, useKeyboardShortcuts, useErrorListeners, useMenuEvents, useNotifications, WailsEventHub } from './hooks';
@@ -96,6 +97,7 @@ function AppContent() {
   const [showAuthExpired, setShowAuthExpired] = useState<boolean>(false);
   const [apiError, setApiError] = useState<{ status?: number; result?: string; resolvedModel?: string; userModel?: string } | null>(null);
   const [workspaceMetaOpen, setWorkspaceMetaOpen] = useState(false);
+  const [agentFinderOpen, setAgentFinderOpen] = useState(false);
   const [scaffoldDialog, setScaffoldDialog] = useState<{
     folder: string;
     name: string;
@@ -660,6 +662,7 @@ function AppContent() {
     onNewWorkspace: handleNewWorkspace,
     onSelectAgent: handleAgentSelect,
     onToggleTerminal: () => setTerminalOpen(prev => !prev),
+    onOpenAgentFinder: () => setAgentFinderOpen(true),
     agents: sortedAgents,
     settings,
     onSettingsChange: setSettings,
@@ -1300,6 +1303,15 @@ function AppContent() {
         agents={agents}
         mcpConfig={mcpConfig}
         onSave={handleSaveMCPSettings}
+      />
+
+      {/* Agent Finder (CMD-F) */}
+      <AgentFinderDialog
+        isOpen={agentFinderOpen}
+        onClose={() => setAgentFinderOpen(false)}
+        agents={sortedAgents}
+        currentAgentId={selectedAgentId}
+        onSelectAgent={handleAgentSelect}
       />
 
       {/* Workspaces & Agents Meta Dialog */}
